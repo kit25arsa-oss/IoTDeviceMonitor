@@ -29,27 +29,33 @@ IoTDeviceMonitor/
 ├── .gitattributes                         # Git line-ending & attribute settings
 └── IoTDeviceManager/
     ├── NexaIoT.csproj                     # .NET 10 project configuration
-    ├── Program.cs                         # Application entry point & console demo
+    ├── Program.cs                         # Application entry point (loads storage & starts menu)
     ├── Interfaces/
-    │   └── IDeviceRegistry.cs             # Contract for device registry operations
+    │   ├── IDeviceRegistry.cs             # Contract for device registry operations
+    │   └── IDeviceStorage.cs              # Contract for device persistence
     ├── Models/
     │   ├── ConnectionState.cs             # Enum for device operational states
     │   └── MonitoredDevice.cs             # Model representing an IoT device
     ├── Services/
-    │   └── DeviceRegistry.cs              # In-memory implementation of IDeviceRegistry
-    ├── Infrastructure/                    # Reserved for future persistence/logging
-    └── Presentation/                      # Reserved for future UI/presentation logic
+    │   └── DeviceRegistry.cs              # Device registry implementation with persistence support
+    ├── Infrastructure/
+    │   └── JsonDeviceStorage.cs           # System.Text.Json file persistence
+    └── Presentation/
+        └── ConsoleMenu.cs                 # Interactive console user interface
 ```
 
 ### Main Types & Responsibilities
 
 | Type | Namespace | Purpose |
 | --- | --- | --- |
-| `Program` | *(top-level statements)* | Entry point that creates a `DeviceRegistry`, registers sample devices, and prints registered and sorted devices to the console. |
+| `Program` | *(top-level statements)* | Entry point that configures `JsonDeviceStorage`, loads saved devices into `DeviceRegistry`, and runs `ConsoleMenu`. |
 | `MonitoredDevice` | `NexaIoT.Models` | Represents an IoT device with `Id`, `Name`, `IpAddress`, and `Status`. |
 | `ConnectionState` | `NexaIoT.Models` | Enumerates the operational states of a device (`Online`, `Offline`, `Maintenance`). |
 | `IDeviceRegistry` | `NexaIoT.Interfaces` | Defines the operations supported by the device registry (register, list, find by ID, change status, sort by name). |
-| `DeviceRegistry` | `NexaIoT.Services` | Implements `IDeviceRegistry` using an in-memory `List<MonitoredDevice>`. |
+| `IDeviceStorage` | `NexaIoT.Interfaces` | Defines asynchronous `LoadDevicesAsync` and `SaveDevicesAsync` persistence operations. |
+| `DeviceRegistry` | `NexaIoT.Services` | Implements `IDeviceRegistry`, maintains the device list, and saves changes via `IDeviceStorage`. |
+| `JsonDeviceStorage` | `NexaIoT.Infrastructure` | Implements `IDeviceStorage` using `System.Text.Json` to read and write devices to a JSON file. |
+| `ConsoleMenu` | `NexaIoT.Presentation` | Provides the interactive 6-option console menu using `IDeviceRegistry`. |
 
 ---
 
@@ -65,6 +71,27 @@ The following core features are currently implemented and working:
 - **Device Status (`ConnectionState` & `ChangeDeviceStatus`):** Supports `Online`, `Offline`, and `Maintenance` states and updating a device's status by ID.
 - **Device Listing (`GetRegisteredDevices`):** Retrieves a copy of all currently registered devices for display.
 - **Sorting Devices by Name (`GetDevicesSortedByName`):** Returns the registered devices ordered alphabetically by device name (case-insensitive).
+- **Interactive Console Menu (`ConsoleMenu`):** Provides a 6-option menu loop for viewing, registering, searching, updating status, sorting, and exiting cleanly.
+- **JSON Data Persistence (`JsonDeviceStorage`):** Automatically saves and loads registered devices using `System.Text.Json` so device data persists across application restarts.
+
+---
+
+## JSON Data Persistence
+
+Device data is stored in the user's local application data folder so it persists between runs without cluttering the source repository:
+
+```text
+%LocalAppData%\NexaIoT\devices.json
+```
+*(For example: `C:\Users\<username>\AppData\Local\NexaIoT\devices.json` on Windows.)*
+
+### How Loading and Saving Work
+
+- **Startup Loading:** When the application starts, `Program.cs` calls `await registry.LoadAsync()`, which reads `devices.json` via `JsonDeviceStorage.LoadDevicesAsync()`.
+  - If the file or folder does not exist yet (first-time launch) or the file is empty, it starts cleanly with an empty device list.
+  - If the file contains invalid/corrupted JSON, `JsonDeviceStorage` throws `InvalidDataException`, `Program.cs` displays a warning, and the corrupted file is **not overwritten** so data is not lost.
+- **Automatic Saving:** Whenever a device is registered (`RegisterDevice`) or its status is updated (`ChangeDeviceStatus`), `DeviceRegistry` saves the updated list via `JsonDeviceStorage.SaveDevicesAsync()`.
+  - `SaveDevicesAsync` creates the `NexaIoT` directory if needed, writes formatted JSON (with enum names such as `"Online"` / `"Offline"` / `"Maintenance"`) to a temporary `.tmp` file, and replaces `devices.json` atomically.
 
 ---
 
@@ -84,7 +111,6 @@ The following core features are currently implemented and working:
 
 The following features are planned for future development and are **not yet implemented**:
 
-- **JSON Persistence:** Saving and loading registered devices to/from a JSON file (planned for `Infrastructure/`).
 - **TXT Logging:** Writing device events and status changes to a `.txt` log file.
 - **Reports:** Generating summary or status reports for monitored devices.
-- **Unit Testing:** Automated unit tests to verify `DeviceRegistry` and `MonitoredDevice` behaviour.
+- **Unit Testing:** Automated unit tests to verify `DeviceRegistry`, `JsonDeviceStorage`, and `MonitoredDevice` behaviour.

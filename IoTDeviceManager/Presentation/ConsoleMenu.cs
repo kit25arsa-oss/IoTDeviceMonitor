@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Net;
 using NexaIoT.Interfaces;
 using NexaIoT.Models;
@@ -115,6 +116,14 @@ namespace NexaIoT.Presentation
             {
                 Console.WriteLine($"Invalid input: {ex.Message}");
             }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"Failed to save device data: {ex.Message}");
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                Console.WriteLine($"Permission denied when saving device data: {ex.Message}");
+            }
         }
 
         private void SearchDeviceById()
@@ -174,6 +183,18 @@ namespace NexaIoT.Presentation
             catch (ArgumentOutOfRangeException ex)
             {
                 Console.WriteLine($"Invalid status: {ex.Message}");
+            }
+            catch (InvalidOperationException ex)
+            {
+                Console.WriteLine($"Update failed: {ex.Message}");
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"Failed to save status change: {ex.Message}");
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                Console.WriteLine($"Permission denied when saving status change: {ex.Message}");
             }
         }
 
