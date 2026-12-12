@@ -8,10 +8,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Folder Include="Interfaces\" />
     <Folder Include="Infrastructure\" />
     <Folder Include="Presentation\" />
-    <Folder Include="Services\" />
   </ItemGroup>
 
 </Project>
