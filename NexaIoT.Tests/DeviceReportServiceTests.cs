@@ -10,10 +10,10 @@ namespace NexaIoT.Tests
         public void GenerateSummaryReport_MultipleStatuses_ReturnsAccurateCounts()
         {
             DeviceRegistry registry = new();
-            registry.RegisterDevice(new MonitoredDevice("DEV-001", "Temp Sensor", "192.168.1.10"));
-            registry.RegisterDevice(new MonitoredDevice("DEV-002", "Security Camera", "192.168.1.11"));
-            registry.RegisterDevice(new MonitoredDevice("DEV-003", "Door Lock", "192.168.1.12"));
-            registry.RegisterDevice(new MonitoredDevice("DEV-004", "Motion Sensor", "192.168.1.13"));
+            registry.RegisterDevice(new NetworkDevice("DEV-001", "Temp Sensor", "192.168.1.10"));
+            registry.RegisterDevice(new NetworkDevice("DEV-002", "Security Camera", "192.168.1.11"));
+            registry.RegisterDevice(new NetworkDevice("DEV-003", "Door Lock", "192.168.1.12"));
+            registry.RegisterDevice(new NetworkDevice("DEV-004", "Motion Sensor", "192.168.1.13"));
 
             registry.ChangeDeviceStatus("DEV-001", ConnectionState.Online);
             registry.ChangeDeviceStatus("DEV-002", ConnectionState.Online);

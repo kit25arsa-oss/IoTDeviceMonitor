@@ -23,16 +23,17 @@ namespace NexaIoT.Tests
             }
         }
 
-        // Verifies that saving and reloading devices preserves ID, Name, IpAddress, and ConnectionState.
+        // Verifies that saving and reloading derived NetworkDevice instances preserves
+        // the runtime type, base properties, Protocol, and ConnectionState enum values.
         [Fact]
-        public async Task SaveAndLoadDevicesAsync_ValidDevices_PreservesAllPropertiesAndEnums()
+        public async Task SaveAndLoadDevicesAsync_DerivedNetworkDevices_PreservesTypeAndProperties()
         {
             JsonDeviceStorage storage = new(_jsonFilePath);
-            MonitoredDevice onlineDevice = new("DEV-001", "Temp Sensor", "192.168.1.10")
+            MonitoredDevice onlineDevice = new NetworkDevice("DEV-001", "Temp Sensor", "192.168.1.10", "MQTT")
             {
                 Status = ConnectionState.Online
             };
-            MonitoredDevice maintenanceDevice = new("DEV-002", "Camera", "192.168.1.11")
+            MonitoredDevice maintenanceDevice = new NetworkDevice("DEV-002", "Camera", "192.168.1.11", "RTSP")
             {
                 Status = ConnectionState.Maintenance
             };
@@ -41,15 +42,52 @@ namespace NexaIoT.Tests
             List<MonitoredDevice> loaded = await storage.LoadDevicesAsync();
 
             Assert.Equal(2, loaded.Count);
-            Assert.Equal("DEV-001", loaded[0].Id);
-            Assert.Equal("Temp Sensor", loaded[0].Name);
-            Assert.Equal("192.168.1.10", loaded[0].IpAddress);
-            Assert.Equal(ConnectionState.Online, loaded[0].Status);
 
-            Assert.Equal("DEV-002", loaded[1].Id);
-            Assert.Equal("Camera", loaded[1].Name);
-            Assert.Equal("192.168.1.11", loaded[1].IpAddress);
-            Assert.Equal(ConnectionState.Maintenance, loaded[1].Status);
+            NetworkDevice first = Assert.IsType<NetworkDevice>(loaded[0]);
+            Assert.Equal("DEV-001", first.Id);
+            Assert.Equal("Temp Sensor", first.Name);
+            Assert.Equal("192.168.1.10", first.IpAddress);
+            Assert.Equal("MQTT", first.Protocol);
+            Assert.Equal(ConnectionState.Online, first.Status);
+
+            NetworkDevice second = Assert.IsType<NetworkDevice>(loaded[1]);
+            Assert.Equal("DEV-002", second.Id);
+            Assert.Equal("Camera", second.Name);
+            Assert.Equal("192.168.1.11", second.IpAddress);
+            Assert.Equal("RTSP", second.Protocol);
+            Assert.Equal(ConnectionState.Maintenance, second.Status);
+        }
+
+        // Verifies that a legacy JSON file without a $type discriminator or Protocol
+        // still loads safely as NetworkDevice without losing existing data.
+        [Fact]
+        public async Task LoadDevicesAsync_LegacyJsonWithoutTypeDiscriminator_LoadsAsNetworkDevice()
+        {
+            Directory.CreateDirectory(_tempDirectory);
+            const string legacyJson = """
+                [
+                  {
+                    "Id": "DEV-LEGACY",
+                    "Name": "Legacy Thermostat",
+                    "IpAddress": "192.168.1.50",
+                    "Status": "Online"
+                  }
+                ]
+                """;
+            await File.WriteAllTextAsync(_jsonFilePath, legacyJson);
+
+            JsonDeviceStorage storage = new(_jsonFilePath);
+            DeviceRegistry registry = new(storage);
+            await registry.LoadAsync();
+
+            List<MonitoredDevice> loaded = registry.GetRegisteredDevices();
+            MonitoredDevice device = Assert.Single(loaded);
+            NetworkDevice networkDevice = Assert.IsType<NetworkDevice>(device);
+            Assert.Equal("DEV-LEGACY", networkDevice.Id);
+            Assert.Equal("Legacy Thermostat", networkDevice.Name);
+            Assert.Equal("192.168.1.50", networkDevice.IpAddress);
+            Assert.Equal("TCP/IP", networkDevice.Protocol);
+            Assert.Equal(ConnectionState.Online, networkDevice.Status);
         }
 
         // Verifies that a missing or empty JSON file returns an empty list rather than throwing.
@@ -83,7 +121,7 @@ namespace NexaIoT.Tests
             await Assert.ThrowsAsync<InvalidDataException>(() => registry.LoadAsync());
 
             Assert.Throws<InvalidOperationException>(() =>
-                registry.RegisterDevice(new MonitoredDevice("DEV-003", "Door Lock", "192.168.1.12")));
+                registry.RegisterDevice(new NetworkDevice("DEV-003", "Door Lock", "192.168.1.12")));
 
             string actualContent = await File.ReadAllTextAsync(_jsonFilePath);
             Assert.Equal(corruptedContent, actualContent);

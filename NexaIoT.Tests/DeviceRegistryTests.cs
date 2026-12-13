@@ -10,7 +10,7 @@ namespace NexaIoT.Tests
         public void RegisterDevice_ValidDevice_AddsDeviceWithDefaultOfflineStatus()
         {
             DeviceRegistry registry = new();
-            MonitoredDevice device = new("DEV-001", "Temperature Sensor", "192.168.1.10");
+            MonitoredDevice device = new NetworkDevice("DEV-001", "Temperature Sensor", "192.168.1.10");
 
             registry.RegisterDevice(device);
 
@@ -27,10 +27,10 @@ namespace NexaIoT.Tests
         public void RegisterDevice_DuplicateIdDifferentCase_ThrowsInvalidOperationException()
         {
             DeviceRegistry registry = new();
-            registry.RegisterDevice(new MonitoredDevice("DEV-001", "Temperature Sensor", "192.168.1.10"));
+            registry.RegisterDevice(new NetworkDevice("DEV-001", "Temperature Sensor", "192.168.1.10"));
 
             Assert.Throws<InvalidOperationException>(() =>
-                registry.RegisterDevice(new MonitoredDevice("dev-001", "Duplicate Sensor", "192.168.1.20")));
+                registry.RegisterDevice(new NetworkDevice("dev-001", "Duplicate Sensor", "192.168.1.20")));
 
             Assert.Single(registry.GetRegisteredDevices());
         }
@@ -40,7 +40,7 @@ namespace NexaIoT.Tests
         public void FindDeviceById_ExistingDevice_ReturnsMatchingDevice()
         {
             DeviceRegistry registry = new();
-            registry.RegisterDevice(new MonitoredDevice("DEV-001", "Security Camera", "192.168.1.11"));
+            registry.RegisterDevice(new NetworkDevice("DEV-001", "Security Camera", "192.168.1.11"));
 
             MonitoredDevice? found = registry.FindDeviceById("dev-001");
 
@@ -54,7 +54,7 @@ namespace NexaIoT.Tests
         public void FindDeviceById_MissingOrBlankId_ReturnsNull()
         {
             DeviceRegistry registry = new();
-            registry.RegisterDevice(new MonitoredDevice("DEV-001", "Security Camera", "192.168.1.11"));
+            registry.RegisterDevice(new NetworkDevice("DEV-001", "Security Camera", "192.168.1.11"));
 
             Assert.Null(registry.FindDeviceById("DEV-999"));
             Assert.Null(registry.FindDeviceById("   "));
@@ -65,7 +65,7 @@ namespace NexaIoT.Tests
         public void ChangeDeviceStatus_ValidDeviceAndStatus_UpdatesStatus()
         {
             DeviceRegistry registry = new();
-            registry.RegisterDevice(new MonitoredDevice("DEV-001", "Smart Thermostat", "192.168.1.12"));
+            registry.RegisterDevice(new NetworkDevice("DEV-001", "Smart Thermostat", "192.168.1.12"));
 
             registry.ChangeDeviceStatus("DEV-001", ConnectionState.Online);
 
@@ -80,7 +80,7 @@ namespace NexaIoT.Tests
         public void ChangeDeviceStatus_UnknownDeviceOrInvalidStatus_ThrowsExpectedException()
         {
             DeviceRegistry registry = new();
-            registry.RegisterDevice(new MonitoredDevice("DEV-001", "Smart Thermostat", "192.168.1.12"));
+            registry.RegisterDevice(new NetworkDevice("DEV-001", "Smart Thermostat", "192.168.1.12"));
 
             Assert.Throws<KeyNotFoundException>(() =>
                 registry.ChangeDeviceStatus("DEV-999", ConnectionState.Online));
@@ -94,9 +94,9 @@ namespace NexaIoT.Tests
         public void GetDevicesSortedByName_MultipleDevices_ReturnsAlphabeticalOrder()
         {
             DeviceRegistry registry = new();
-            registry.RegisterDevice(new MonitoredDevice("DEV-001", "Thermostat", "192.168.1.10"));
-            registry.RegisterDevice(new MonitoredDevice("DEV-002", "Air Sensor", "192.168.1.11"));
-            registry.RegisterDevice(new MonitoredDevice("DEV-003", "Camera", "192.168.1.12"));
+            registry.RegisterDevice(new NetworkDevice("DEV-001", "Thermostat", "192.168.1.10"));
+            registry.RegisterDevice(new NetworkDevice("DEV-002", "Air Sensor", "192.168.1.11"));
+            registry.RegisterDevice(new NetworkDevice("DEV-003", "Camera", "192.168.1.12"));
 
             List<MonitoredDevice> sorted = registry.GetDevicesSortedByName();
 
@@ -104,6 +104,22 @@ namespace NexaIoT.Tests
             Assert.Equal("Air Sensor", sorted[0].Name);
             Assert.Equal("Camera", sorted[1].Name);
             Assert.Equal("Thermostat", sorted[2].Name);
+        }
+
+        // Verifies inheritance from MonitoredDevice, runtime polymorphic dispatch, and IsMarkedOnline().
+        [Fact]
+        public void NetworkDevice_InheritsMonitoredDevice_DemonstratesPolymorphism()
+        {
+            NetworkDevice networkDevice = new("DEV-010", "Gateway Router", "192.168.1.1", "MQTT");
+            MonitoredDevice polymorphicRef = networkDevice;
+
+            Assert.IsAssignableFrom<MonitoredDevice>(networkDevice);
+            Assert.Equal("Network Device", polymorphicRef.DeviceCategory);
+            Assert.Contains("[Network Device - MQTT]", polymorphicRef.GetSummaryLine());
+
+            Assert.False(networkDevice.IsMarkedOnline());
+            polymorphicRef.Status = ConnectionState.Online;
+            Assert.True(networkDevice.IsMarkedOnline());
         }
     }
 }

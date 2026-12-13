@@ -119,7 +119,7 @@ namespace NexaIoT.Presentation
 
             try
             {
-                MonitoredDevice device = new(id, name, ipAddress);
+                MonitoredDevice device = new NetworkDevice(id, name, ipAddress);
                 _deviceRegistry.RegisterDevice(device);
                 Console.WriteLine($"Device '{device.Name}' ({device.Id}) registered successfully.");
             }
@@ -156,6 +156,7 @@ namespace NexaIoT.Presentation
             Console.WriteLine("Device found:");
             Console.WriteLine($"  ID        : {device.Id}");
             Console.WriteLine($"  Name      : {device.Name}");
+            Console.WriteLine($"  Category  : {device.DeviceCategory}");
             Console.WriteLine($"  IP Address: {device.IpAddress}");
             Console.WriteLine($"  Status    : {device.Status}");
         }
@@ -282,12 +283,12 @@ namespace NexaIoT.Presentation
             }
 
             Console.WriteLine(heading);
-            Console.WriteLine($"{"ID",-10} {"Name",-24} {"IP Address",-16} {"Status"}");
-            Console.WriteLine(new string('-', 62));
+            Console.WriteLine($"{"ID",-10} {"Name",-24} {"IP Address",-16} {"Status",-12} {"Category"}");
+            Console.WriteLine(new string('-', 78));
 
             foreach (MonitoredDevice device in devices)
             {
-                Console.WriteLine($"{device.Id,-10} {device.Name,-24} {device.IpAddress,-16} {device.Status}");
+                Console.WriteLine($"{device.Id,-10} {device.Name,-24} {device.IpAddress,-16} {device.Status,-12} {device.DeviceCategory}");
             }
         }
     }

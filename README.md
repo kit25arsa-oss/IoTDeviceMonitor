@@ -39,7 +39,8 @@ IoTDeviceMonitor/
 │   ├── Models/
 │   │   ├── ConnectionState.cs             # Enum for device operational states
 │   │   ├── DeviceSummaryReport.cs         # Model holding calculated status counts
-│   │   └── MonitoredDevice.cs             # Model representing an IoT device
+│   │   ├── MonitoredDevice.cs             # Abstract base class for monitored IoT devices
+│   │   └── NetworkDevice.cs               # Concrete network device subclass (Protocol, IsMarkedOnline)
 │   ├── Services/
 │   │   ├── DeviceRegistry.cs              # Device registry with persistence & logging support
 │   │   └── DeviceReportService.cs         # Calculates device summary reports
@@ -60,7 +61,8 @@ IoTDeviceMonitor/
 | Type | Namespace | Purpose |
 | --- | --- | --- |
 | `Program` | *(top-level statements)* | Entry point that configures `JsonDeviceStorage`, `TxtActivityLogger`, `DeviceRegistry`, `DeviceReportService`, and runs `ConsoleMenu`. |
-| `MonitoredDevice` | `NexaIoT.Models` | Represents an IoT device with `Id`, `Name`, `IpAddress`, and `Status`. |
+| `MonitoredDevice` | `NexaIoT.Models` | Abstract base class defining `Id`, `Name`, `IpAddress`, `Status`, `abstract DeviceCategory`, and `virtual GetSummaryLine()`. |
+| `NetworkDevice` | `NexaIoT.Models` | Concrete subclass of `MonitoredDevice` adding `Protocol` (default `"TCP/IP"`), `IsMarkedOnline()`, and overriding `DeviceCategory` and `GetSummaryLine()`. |
 | `ConnectionState` | `NexaIoT.Models` | Enumerates the operational states of a device (`Online`, `Offline`, `Maintenance`). |
 | `DeviceSummaryReport` | `NexaIoT.Models` | Stores calculated totals (`TotalDevices`, `OnlineCount`, `OfflineCount`, `MaintenanceCount`). |
 | `IDeviceRegistry` | `NexaIoT.Interfaces` | Defines the operations supported by the device registry (register, list, find by ID, change status, sort by name). |
@@ -82,7 +84,7 @@ IoTDeviceMonitor/
 
 The following core features are currently implemented and working:
 
-- **IoT Device Model (`MonitoredDevice`):** Stores each device's ID, name, IP address, and current connection status (defaults to `Offline`).
+- **IoT Device Model (`MonitoredDevice` & `NetworkDevice`):** Uses an abstract `MonitoredDevice` base class (`Id`, `Name`, `IpAddress`, `Status`) and concrete `NetworkDevice` subclass (`Protocol`, `IsMarkedOnline()`, overridden `DeviceCategory` and `GetSummaryLine()`).
 - **Device Registration (`RegisterDevice`):** Adds new `MonitoredDevice` instances to the in-memory registry.
 - **Duplicate Device ID Prevention:** Rejects registering a device if another device with the same ID (case-insensitive) already exists (`InvalidOperationException`).
 - **Input Validation:** Validates against null device objects (`ArgumentNullException`), empty/whitespace device IDs (`ArgumentException`), unknown device IDs when updating status (`KeyNotFoundException`), and undefined `ConnectionState` enum values (`ArgumentOutOfRangeException`).
@@ -98,6 +100,18 @@ The following core features are currently implemented and working:
 
 ---
 
+## Object-Oriented Design (OOP Concepts)
+
+NexaIoT demonstrates all five core OOP principles:
+
+- **Encapsulation:** `DeviceRegistry` keeps its `devices` list and `_isStorageCorrupted` flag `private`, exposing controlled operations (`RegisterDevice`, `ChangeDeviceStatus`) with validation. `DeviceSummaryReport` exposes read-only (`get`-only) properties.
+- **Abstraction:** `MonitoredDevice` is an `abstract` base class defining the common device contract (`abstract string DeviceCategory`), while interfaces (`IDeviceRegistry`, `IDeviceStorage`, `IActivityLogger`, `IDeviceReportService`) hide implementation details.
+- **Inheritance:** `NetworkDevice` inherits `Id`, `Name`, `IpAddress`, `Status`, and constructor initialization from `MonitoredDevice`, and adds `Protocol` and `IsMarkedOnline()`.
+- **Interfaces & Dependency Injection:** `DeviceRegistry`, `DeviceReportService`, `JsonDeviceStorage`, `TxtActivityLogger`, and `ConsoleMenu` communicate through interfaces injected via constructors in `Program.cs`.
+- **Runtime Polymorphism:** `DeviceRegistry`, `DeviceReportService`, `JsonDeviceStorage`, `TxtActivityLogger`, and `ConsoleMenu` work with `MonitoredDevice` references that hold `NetworkDevice` instances at runtime; accessing `device.DeviceCategory` or `device.GetSummaryLine()` dispatches to `NetworkDevice`'s overridden implementations.
+
+---
+
 ## Data Storage Locations
 
 Application data is stored in the user's local application data folder so it persists between runs without cluttering the source repository:
@@ -109,11 +123,13 @@ Application data is stored in the user's local application data folder so it per
 
 ### How Loading and Saving Work
 
-- **Startup Loading:** When the application starts, `Program.cs` calls `await registry.LoadAsync()`, which reads `devices.json` via `JsonDeviceStorage.LoadDevicesAsync()`.
+- **Startup Loading:** When the application starts, `Program.cs` calls `await registry.LoadAsync()`, which parses `devices.json` via `JsonDeviceStorage.LoadDevicesAsync()` using `JsonDocument`.
+  - Polymorphic records containing a `"$type": "network"` discriminator are restored as `NetworkDevice` instances with their saved `Protocol` and `Status`.
+  - Legacy JSON records created before inheritance (without a `"$type"` discriminator) are safely loaded as `NetworkDevice` instances (defaulting `Protocol` to `"TCP/IP"`) so existing user data is never lost.
   - If the file or folder does not exist yet (first-time launch) or the file is empty, it starts cleanly with an empty device list.
   - If the file contains invalid/corrupted JSON, `JsonDeviceStorage` throws `InvalidDataException`, `Program.cs` displays a warning, and the corrupted file is **not overwritten** so data is not lost.
 - **Automatic Saving:** Whenever a device is registered (`RegisterDevice`) or its status is updated (`ChangeDeviceStatus`), `DeviceRegistry` saves the updated list via `JsonDeviceStorage.SaveDevicesAsync()`.
-  - `SaveDevicesAsync` creates the `NexaIoT` directory if needed, writes formatted JSON (with enum names such as `"Online"` / `"Offline"` / `"Maintenance"`) to a temporary `.tmp` file, and replaces `devices.json` atomically.
+  - `SaveDevicesAsync` creates the `NexaIoT` directory if needed, writes formatted JSON (including `"$type": "network"` and enum names such as `"Online"` / `"Offline"` / `"Maintenance"`) to a temporary `.tmp` file, and replaces `devices.json` atomically.
 
 ---
 
@@ -146,9 +162,9 @@ The `NexaIoT.Tests` project provides automated unit tests to verify the core bus
 
 ### Test Files & Coverage
 
-- **`DeviceRegistryTests.cs`:** Tests valid device registration (default `Offline` status), case-insensitive duplicate ID rejection, existing and missing/blank ID lookups, status updates, invalid status / unknown ID exceptions, and alphabetical sorting.
+- **`DeviceRegistryTests.cs`:** Tests valid device registration (default `Offline` status), case-insensitive duplicate ID rejection, existing and missing/blank ID lookups, status updates, invalid status / unknown ID exceptions, alphabetical sorting, and `MonitoredDevice` / `NetworkDevice` inheritance and runtime polymorphism.
 - **`DeviceReportServiceTests.cs`:** Tests summary count calculations across `Online`, `Offline`, and `Maintenance` devices, as well as zero counts on an empty registry.
-- **`JsonDeviceStorageTests.cs`:** Tests saving and reloading devices (preserving all properties and enum values), missing/empty file handling, corrupted JSON protection (`InvalidDataException` without overwriting), and skipping invalid or duplicate records during `LoadAsync()`.
+- **`JsonDeviceStorageTests.cs`:** Tests saving and reloading derived `NetworkDevice` instances (preserving runtime type, `Protocol`, and enum values), legacy JSON compatibility without `$type`, missing/empty file handling, corrupted JSON protection (`InvalidDataException` without overwriting), and skipping invalid or duplicate records during `LoadAsync()`.
 
 ### Running the Tests
 
@@ -158,4 +174,4 @@ From the repository root, run:
 dotnet test IoTDeviceManager.slnx
 ```
 
-**Latest Verified Test Result:** `13 passed, 0 failed, 0 skipped` (Total: 13).
+**Latest Verified Test Result:** `15 passed, 0 failed, 0 skipped` (Total: 15).

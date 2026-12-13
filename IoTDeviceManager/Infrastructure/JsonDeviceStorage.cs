@@ -31,7 +31,10 @@ namespace NexaIoT.Infrastructure
             };
         }
 
-        /// <summary>Loads devices from the JSON file. Returns an empty list if the file is missing or empty.</summary>
+        /// <summary>
+        /// Loads devices from the JSON file. Supports both polymorphic JSON (with $type)
+        /// and legacy JSON records without a $type discriminator.
+        /// </summary>
         public async Task<List<MonitoredDevice>> LoadDevicesAsync()
         {
             if (!File.Exists(_filePath))
@@ -47,10 +50,33 @@ namespace NexaIoT.Infrastructure
 
             try
             {
-                List<MonitoredDevice>? devices = JsonSerializer.Deserialize<List<MonitoredDevice>>(json, _jsonOptions);
-                if (devices is null)
+                using JsonDocument document = JsonDocument.Parse(json);
+                if (document.RootElement.ValueKind != JsonValueKind.Array)
                 {
-                    throw new InvalidDataException($"The JSON file '{_filePath}' deserialized to null.");
+                    throw new InvalidDataException($"The JSON file '{_filePath}' must contain a JSON array.");
+                }
+
+                List<MonitoredDevice> devices = new();
+                foreach (JsonElement element in document.RootElement.EnumerateArray())
+                {
+                    if (element.ValueKind == JsonValueKind.Null)
+                    {
+                        continue;
+                    }
+
+                    if (element.ValueKind != JsonValueKind.Object)
+                    {
+                        throw new InvalidDataException($"The JSON file '{_filePath}' contains an invalid device entry.");
+                    }
+
+                    MonitoredDevice? device = element.TryGetProperty("$type", out _)
+                        ? element.Deserialize<MonitoredDevice>(_jsonOptions)
+                        : element.Deserialize<NetworkDevice>(_jsonOptions);
+
+                    if (device is not null)
+                    {
+                        devices.Add(device);
+                    }
                 }
 
                 return devices;
@@ -58,6 +84,10 @@ namespace NexaIoT.Infrastructure
             catch (JsonException ex)
             {
                 throw new InvalidDataException($"The JSON file '{_filePath}' contains invalid JSON: {ex.Message}", ex);
+            }
+            catch (NotSupportedException ex)
+            {
+                throw new InvalidDataException($"The JSON file '{_filePath}' contains an unsupported device type: {ex.Message}", ex);
             }
         }
 
