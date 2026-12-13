@@ -11,11 +11,18 @@ namespace NexaIoT.Presentation
     public class ConsoleMenu
     {
         private readonly IDeviceRegistry _deviceRegistry;
+        private readonly IDeviceReportService? _reportService;
+        private readonly IActivityLogger? _activityLogger;
 
-        public ConsoleMenu(IDeviceRegistry deviceRegistry)
+        public ConsoleMenu(
+            IDeviceRegistry deviceRegistry,
+            IDeviceReportService? reportService = null,
+            IActivityLogger? activityLogger = null)
         {
             ArgumentNullException.ThrowIfNull(deviceRegistry);
             _deviceRegistry = deviceRegistry;
+            _reportService = reportService;
+            _activityLogger = activityLogger;
         }
 
         /// <summary>Starts the main menu loop until the user chooses to exit.</summary>
@@ -26,7 +33,7 @@ namespace NexaIoT.Presentation
             while (running)
             {
                 DisplayMenu();
-                Console.Write("Select an option (1-6): ");
+                Console.Write("Select an option (1-8): ");
                 string? choice = Console.ReadLine()?.Trim();
 
                 if (choice is null)
@@ -54,11 +61,17 @@ namespace NexaIoT.Presentation
                         SortDevicesByName();
                         break;
                     case "6":
+                        ViewSummaryReport();
+                        break;
+                    case "7":
+                        ViewActivityLog();
+                        break;
+                    case "8":
                         Console.WriteLine("Exiting NexaIoT. Goodbye!");
                         running = false;
                         break;
                     default:
-                        Console.WriteLine("Invalid selection. Please enter a number between 1 and 6.");
+                        Console.WriteLine("Invalid selection. Please enter a number between 1 and 8.");
                         break;
                 }
             }
@@ -75,7 +88,9 @@ namespace NexaIoT.Presentation
             Console.WriteLine("3. Search for a device by ID");
             Console.WriteLine("4. Update device connection status");
             Console.WriteLine("5. Sort devices by name");
-            Console.WriteLine("6. Exit");
+            Console.WriteLine("6. View device summary report");
+            Console.WriteLine("7. View activity log");
+            Console.WriteLine("8. Exit");
             Console.WriteLine("------------------------------------------");
         }
 
@@ -202,6 +217,46 @@ namespace NexaIoT.Presentation
         {
             List<MonitoredDevice> sortedDevices = _deviceRegistry.GetDevicesSortedByName();
             DisplayDeviceTable(sortedDevices, "Devices Sorted by Name", "No devices are currently registered.");
+        }
+
+        private void ViewSummaryReport()
+        {
+            if (_reportService is null)
+            {
+                Console.WriteLine("Summary report service is not configured.");
+                return;
+            }
+
+            DeviceSummaryReport report = _reportService.GenerateSummaryReport();
+            Console.WriteLine("Device Summary Report");
+            Console.WriteLine("------------------------------------------");
+            Console.WriteLine($"  Total Devices : {report.TotalDevices}");
+            Console.WriteLine($"  Online        : {report.OnlineCount}");
+            Console.WriteLine($"  Offline       : {report.OfflineCount}");
+            Console.WriteLine($"  Maintenance   : {report.MaintenanceCount}");
+        }
+
+        private void ViewActivityLog()
+        {
+            if (_activityLogger is null)
+            {
+                Console.WriteLine("Activity logger is not configured.");
+                return;
+            }
+
+            List<string> entries = _activityLogger.ReadLogs();
+            if (entries.Count == 0)
+            {
+                Console.WriteLine("No activity log entries recorded yet.");
+                return;
+            }
+
+            Console.WriteLine("Activity Log");
+            Console.WriteLine("------------------------------------------");
+            foreach (string entry in entries)
+            {
+                Console.WriteLine(entry);
+            }
         }
 
         private static string? PromptRequiredInput(string prompt, string fieldName)

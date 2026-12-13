@@ -14,11 +14,13 @@ namespace NexaIoT.Services
     {
         private readonly List<MonitoredDevice> devices = new();
         private readonly IDeviceStorage? _deviceStorage;
+        private readonly IActivityLogger? _activityLogger;
         private bool _isStorageCorrupted;
 
-        public DeviceRegistry(IDeviceStorage? deviceStorage = null)
+        public DeviceRegistry(IDeviceStorage? deviceStorage = null, IActivityLogger? activityLogger = null)
         {
             _deviceStorage = deviceStorage;
+            _activityLogger = activityLogger;
         }
 
         /// <summary>Loads previously saved devices from storage into memory.</summary>
@@ -80,6 +82,8 @@ namespace NexaIoT.Services
                 devices.Remove(device);
                 throw;
             }
+
+            _activityLogger?.LogDeviceRegistered(device);
         }
 
         public List<MonitoredDevice> GetRegisteredDevices()
@@ -120,6 +124,8 @@ namespace NexaIoT.Services
                 device.Status = previousStatus;
                 throw;
             }
+
+            _activityLogger?.LogStatusChanged(device, previousStatus, newStatus);
         }
 
         public List<MonitoredDevice> GetDevicesSortedByName()

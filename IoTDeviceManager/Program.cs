@@ -5,13 +5,16 @@ using NexaIoT.Interfaces;
 using NexaIoT.Presentation;
 using NexaIoT.Services;
 
-string dataFilePath = Path.Combine(
+string appDataFolder = Path.Combine(
     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-    "NexaIoT",
-    "devices.json");
+    "NexaIoT");
+
+string dataFilePath = Path.Combine(appDataFolder, "devices.json");
+string logFilePath = Path.Combine(appDataFolder, "activity.txt");
 
 IDeviceStorage storage = new JsonDeviceStorage(dataFilePath);
-DeviceRegistry registry = new(storage);
+IActivityLogger activityLogger = new TxtActivityLogger(logFilePath);
+DeviceRegistry registry = new(storage, activityLogger);
 
 try
 {
@@ -31,5 +34,6 @@ catch (UnauthorizedAccessException ex)
     Console.WriteLine($"Warning: Access denied when reading saved devices ({ex.Message})");
 }
 
-ConsoleMenu menu = new(registry);
+IDeviceReportService reportService = new DeviceReportService(registry);
+ConsoleMenu menu = new(registry, reportService, activityLogger);
 menu.Run();
