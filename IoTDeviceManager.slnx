@@ -1,3 +1,5 @@
 <Solution>
+  <Folder Name="/IoTDeviceManager/" />
   <Project Path="IoTDeviceManager/NexaIoT.csproj" />
+  <Project Path="NexaIoT.Tests/NexaIoT.Tests.csproj" />
 </Solution>

@@ -14,6 +14,7 @@ The purpose of this application is to demonstrate clean object-oriented design a
 
 - **Language:** C# (with nullable reference types and implicit usings enabled)
 - **Framework:** .NET 10 (`net10.0`)
+- **Testing:** xUnit (`2.9.3`), `xunit.runner.visualstudio` (`3.1.4`), `Microsoft.NET.Test.Sdk` (`17.14.1`)
 - **IDE:** Visual Studio 2026
 - **Version Control:** Git & GitHub
 
@@ -27,26 +28,31 @@ IoTDeviceMonitor/
 ├── README.md                              # Project documentation
 ├── .gitignore                             # Git ignore rules
 ├── .gitattributes                         # Git line-ending & attribute settings
-└── IoTDeviceManager/
-    ├── NexaIoT.csproj                     # .NET 10 project configuration
-    ├── Program.cs                         # Application entry point (loads storage, logger, & starts menu)
-    ├── Interfaces/
-    │   ├── IActivityLogger.cs             # Contract for activity logging
-    │   ├── IDeviceRegistry.cs             # Contract for device registry operations
-    │   ├── IDeviceReportService.cs        # Contract for device summary reports
-    │   └── IDeviceStorage.cs              # Contract for device persistence
-    ├── Models/
-    │   ├── ConnectionState.cs             # Enum for device operational states
-    │   ├── DeviceSummaryReport.cs         # Model holding calculated status counts
-    │   └── MonitoredDevice.cs             # Model representing an IoT device
-    ├── Services/
-    │   ├── DeviceRegistry.cs              # Device registry with persistence & logging support
-    │   └── DeviceReportService.cs         # Calculates device summary reports
-    ├── Infrastructure/
-    │   ├── JsonDeviceStorage.cs           # System.Text.Json file persistence
-    │   └── TxtActivityLogger.cs           # Plain-text activity log writer/reader
-    └── Presentation/
-        └── ConsoleMenu.cs                 # Interactive 8-option console user interface
+├── IoTDeviceManager/
+│   ├── NexaIoT.csproj                     # .NET 10 project configuration
+│   ├── Program.cs                         # Application entry point (loads storage, logger, & starts menu)
+│   ├── Interfaces/
+│   │   ├── IActivityLogger.cs             # Contract for activity logging
+│   │   ├── IDeviceRegistry.cs             # Contract for device registry operations
+│   │   ├── IDeviceReportService.cs        # Contract for device summary reports
+│   │   └── IDeviceStorage.cs              # Contract for device persistence
+│   ├── Models/
+│   │   ├── ConnectionState.cs             # Enum for device operational states
+│   │   ├── DeviceSummaryReport.cs         # Model holding calculated status counts
+│   │   └── MonitoredDevice.cs             # Model representing an IoT device
+│   ├── Services/
+│   │   ├── DeviceRegistry.cs              # Device registry with persistence & logging support
+│   │   └── DeviceReportService.cs         # Calculates device summary reports
+│   ├── Infrastructure/
+│   │   ├── JsonDeviceStorage.cs           # System.Text.Json file persistence
+│   │   └── TxtActivityLogger.cs           # Plain-text activity log writer/reader
+│   └── Presentation/
+│       └── ConsoleMenu.cs                 # Interactive 8-option console user interface
+└── NexaIoT.Tests/
+    ├── NexaIoT.Tests.csproj               # xUnit test project targeting .NET 10
+    ├── DeviceRegistryTests.cs             # Unit tests for registration, lookup, status & sorting
+    ├── DeviceReportServiceTests.cs        # Unit tests for summary report calculations
+    └── JsonDeviceStorageTests.cs          # Unit tests for JSON persistence & error protection
 ```
 
 ### Main Types & Responsibilities
@@ -66,6 +72,9 @@ IoTDeviceMonitor/
 | `JsonDeviceStorage` | `NexaIoT.Infrastructure` | Implements `IDeviceStorage` using `System.Text.Json` to read and write devices to a JSON file. |
 | `TxtActivityLogger` | `NexaIoT.Infrastructure` | Implements `IActivityLogger` to append timestamped events to a `.txt` log file. |
 | `ConsoleMenu` | `NexaIoT.Presentation` | Provides the interactive 8-option console menu using `IDeviceRegistry`, `IDeviceReportService`, and `IActivityLogger`. |
+| `DeviceRegistryTests` | `NexaIoT.Tests` | Verifies device registration, duplicate ID rejection, searching, status updates, and sorting. |
+| `DeviceReportServiceTests` | `NexaIoT.Tests` | Verifies summary report counts for empty and populated registries. |
+| `JsonDeviceStorageTests` | `NexaIoT.Tests` | Verifies JSON save/load, missing/empty/corrupted file handling, and invalid record skipping using temp directories. |
 
 ---
 
@@ -85,6 +94,7 @@ The following core features are currently implemented and working:
 - **JSON Data Persistence (`JsonDeviceStorage`):** Automatically saves and loads registered devices using `System.Text.Json` so device data persists across application restarts.
 - **TXT Activity Logging (`TxtActivityLogger`):** Appends timestamped registration and status-change events (without sensitive information such as IP addresses) to a `.txt` log file after successful persistence.
 - **Device Summary Reports (`DeviceReportService`):** Calculates and displays live counts for total, `Online`, `Offline`, and `Maintenance` devices from the current registry.
+- **Automated Unit Testing (`NexaIoT.Tests`):** Verifies core registry, reporting, and JSON persistence behaviour using xUnit without touching real user data.
 
 ---
 
@@ -115,12 +125,37 @@ Application data is stored in the user's local application data folder so it per
 4. Ensure **NexaIoT** is set as the startup project.
 5. Press **F5** (Run with Debugging) or **Ctrl+F5** (Run without Debugging) to build and launch the console application.
 
-*(Alternatively, you can run `dotnet run --project IoTDeviceManager/NexaIoT.csproj` from a terminal in the repository root.)*
+*(Alternatively, you can build and run from a terminal in the repository root:)*
+
+```powershell
+dotnet build IoTDeviceManager.slnx
+dotnet run --project IoTDeviceManager/NexaIoT.csproj
+```
 
 ---
 
-## Planned Features (Not Yet Implemented)
+## Automated Unit Testing (`NexaIoT.Tests`)
 
-The following features are planned for future development and are **not yet implemented**:
+The `NexaIoT.Tests` project provides automated unit tests to verify the core business logic, summary reporting, and JSON persistence in isolation. All file-based tests use temporary directories under `Path.GetTempPath()` and clean up afterward, so real application data in `%LocalAppData%\NexaIoT` is never modified.
 
-- **Unit Testing:** Automated unit tests to verify `DeviceRegistry`, `DeviceReportService`, `JsonDeviceStorage`, `TxtActivityLogger`, and `MonitoredDevice` behaviour.
+### Testing Framework & Packages
+
+- **xUnit:** `2.9.3`
+- **xunit.runner.visualstudio:** `3.1.4`
+- **Microsoft.NET.Test.Sdk:** `17.14.1`
+
+### Test Files & Coverage
+
+- **`DeviceRegistryTests.cs`:** Tests valid device registration (default `Offline` status), case-insensitive duplicate ID rejection, existing and missing/blank ID lookups, status updates, invalid status / unknown ID exceptions, and alphabetical sorting.
+- **`DeviceReportServiceTests.cs`:** Tests summary count calculations across `Online`, `Offline`, and `Maintenance` devices, as well as zero counts on an empty registry.
+- **`JsonDeviceStorageTests.cs`:** Tests saving and reloading devices (preserving all properties and enum values), missing/empty file handling, corrupted JSON protection (`InvalidDataException` without overwriting), and skipping invalid or duplicate records during `LoadAsync()`.
+
+### Running the Tests
+
+From the repository root, run:
+
+```powershell
+dotnet test IoTDeviceManager.slnx
+```
+
+**Latest Verified Test Result:** `13 passed, 0 failed, 0 skipped` (Total: 13).
