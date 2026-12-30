@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net;
 using System.Threading.Tasks;
 using NexaIoT.Interfaces;
 using NexaIoT.Models;
@@ -15,7 +14,9 @@ namespace NexaIoT.Services
         private readonly List<MonitoredDevice> devices = new();
         private readonly IDeviceStorage? _deviceStorage;
         private readonly IActivityLogger? _activityLogger;
-        private bool _isStorageCorrupted;
+
+        /// <summary>Explains why saving is disabled, or null when it is safe to save.</summary>
+        public string? SaveBlockedReason { get; private set; }
 
         public DeviceRegistry(IDeviceStorage? deviceStorage = null, IActivityLogger? activityLogger = null)
         {
@@ -31,30 +32,32 @@ namespace NexaIoT.Services
                 return;
             }
 
-            try
+            // Saving stays disabled unless the whole file is loaded. If reading throws
+            // (locked, access denied, corrupted), this message remains in place.
+            SaveBlockedReason = "Saving is disabled: the saved data file could not be loaded, " +
+                "so it has been left unchanged. Fix the problem and restart.";
+
+            List<MonitoredDevice> loadedDevices = await _deviceStorage.LoadDevicesAsync();
+            devices.Clear();
+            int skippedCount = 0;
+
+            foreach (MonitoredDevice device in loadedDevices)
             {
-                List<MonitoredDevice> loadedDevices = await _deviceStorage.LoadDevicesAsync();
-                _isStorageCorrupted = false;
-                devices.Clear();
-
-                foreach (MonitoredDevice device in loadedDevices)
+                if (IsValidLoadedDevice(device) && FindDeviceById(device.Id) is null)
                 {
-                    if (!IsValidLoadedDevice(device))
-                    {
-                        continue;
-                    }
-
-                    if (!devices.Exists(d => string.Equals(d.Id, device.Id, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        devices.Add(device);
-                    }
+                    devices.Add(device);
+                }
+                else
+                {
+                    skippedCount++;
                 }
             }
-            catch (InvalidDataException)
-            {
-                _isStorageCorrupted = true;
-                throw;
-            }
+
+            // Saving now would permanently delete the skipped records from the file.
+            SaveBlockedReason = skippedCount == 0
+                ? null
+                : $"Saving is disabled: {skippedCount} invalid or duplicate record(s) were not loaded. " +
+                  "Fix the data file and restart so they are not lost.";
         }
 
         public void RegisterDevice(MonitoredDevice device)
@@ -64,6 +67,9 @@ namespace NexaIoT.Services
 
             if (string.IsNullOrWhiteSpace(device.Id))
                 throw new ArgumentException("Device ID cannot be empty.", nameof(device));
+
+            if (!IpAddressValidator.IsValid(device.IpAddress))
+                throw new ArgumentException("IP address is not valid.", nameof(device));
 
             if (devices.Exists(d =>
                 string.Equals(d.Id, device.Id, StringComparison.OrdinalIgnoreCase)))
@@ -135,22 +141,50 @@ namespace NexaIoT.Services
                 .ToList();
         }
 
+        /// <summary>
+        /// Sorts a copy of the devices by name with a manual Bubble Sort, for comparison
+        /// with the built-in LINQ sort above. Bubble Sort takes O(n^2) time.
+        /// </summary>
+        public List<MonitoredDevice> GetDevicesBubbleSortedByName()
+        {
+            List<MonitoredDevice> sorted = GetRegisteredDevices();
+
+            for (int pass = 0; pass < sorted.Count - 1; pass++)
+            {
+                bool swapped = false;
+
+                // After each pass the last 'pass' items are already in place.
+                for (int i = 0; i < sorted.Count - 1 - pass; i++)
+                {
+                    if (StringComparer.OrdinalIgnoreCase.Compare(sorted[i].Name, sorted[i + 1].Name) > 0)
+                    {
+                        (sorted[i], sorted[i + 1]) = (sorted[i + 1], sorted[i]);
+                        swapped = true;
+                    }
+                }
+
+                if (!swapped)
+                    break;
+            }
+
+            return sorted;
+        }
+
         private static bool IsValidLoadedDevice(MonitoredDevice? device)
         {
             return device is not null
                 && !string.IsNullOrWhiteSpace(device.Id)
                 && !string.IsNullOrWhiteSpace(device.Name)
                 && !string.IsNullOrWhiteSpace(device.IpAddress)
-                && IPAddress.TryParse(device.IpAddress, out _)
+                && IpAddressValidator.IsValid(device.IpAddress)
                 && Enum.IsDefined(device.Status);
         }
 
         private void EnsureStorageIsWritable()
         {
-            if (_isStorageCorrupted)
+            if (SaveBlockedReason is not null)
             {
-                throw new InvalidOperationException(
-                    "Cannot save changes because the existing data file is corrupted. Please fix or remove it first.");
+                throw new InvalidOperationException(SaveBlockedReason);
             }
         }
 

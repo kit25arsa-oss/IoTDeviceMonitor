@@ -20,20 +20,17 @@ try
 {
     await registry.LoadAsync();
 }
-catch (InvalidDataException ex)
+catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
 {
     Console.WriteLine($"Warning: Could not load saved devices ({ex.Message})");
-    Console.WriteLine("The existing file was left untouched to prevent data loss.");
 }
-catch (IOException ex)
+
+if (registry.SaveBlockedReason is not null)
 {
-    Console.WriteLine($"Warning: Could not read saved devices ({ex.Message})");
-}
-catch (UnauthorizedAccessException ex)
-{
-    Console.WriteLine($"Warning: Access denied when reading saved devices ({ex.Message})");
+    Console.WriteLine(registry.SaveBlockedReason);
 }
 
 IDeviceReportService reportService = new DeviceReportService(registry);
-ConsoleMenu menu = new(registry, reportService, activityLogger);
+IReportExporter reportExporter = new TxtReportExporter(Path.Combine(appDataFolder, "reports"));
+ConsoleMenu menu = new(registry, reportService, activityLogger, reportExporter);
 menu.Run();

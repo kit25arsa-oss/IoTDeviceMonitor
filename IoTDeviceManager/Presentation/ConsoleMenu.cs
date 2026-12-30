@@ -4,6 +4,7 @@ using System.IO;
 using System.Net;
 using NexaIoT.Interfaces;
 using NexaIoT.Models;
+using NexaIoT.Services;
 
 namespace NexaIoT.Presentation
 {
@@ -13,16 +14,19 @@ namespace NexaIoT.Presentation
         private readonly IDeviceRegistry _deviceRegistry;
         private readonly IDeviceReportService? _reportService;
         private readonly IActivityLogger? _activityLogger;
+        private readonly IReportExporter? _reportExporter;
 
         public ConsoleMenu(
             IDeviceRegistry deviceRegistry,
             IDeviceReportService? reportService = null,
-            IActivityLogger? activityLogger = null)
+            IActivityLogger? activityLogger = null,
+            IReportExporter? reportExporter = null)
         {
             ArgumentNullException.ThrowIfNull(deviceRegistry);
             _deviceRegistry = deviceRegistry;
             _reportService = reportService;
             _activityLogger = activityLogger;
+            _reportExporter = reportExporter;
         }
 
         /// <summary>Starts the main menu loop until the user chooses to exit.</summary>
@@ -108,13 +112,15 @@ namespace NexaIoT.Presentation
             string? name = PromptRequiredInput("Enter Device Name: ", "Device Name");
             if (name is null) return;
 
-            string? ipAddress = PromptRequiredInput("Enter IP Address: ", "IP Address");
-            if (ipAddress is null) return;
-
-            if (!IPAddress.TryParse(ipAddress, out _))
+            string? ipAddress;
+            while (true)
             {
-                Console.WriteLine("Invalid IP address format. Please enter a valid IPv4 or IPv6 address.");
-                return;
+                // An empty entry cancels registration and returns to the menu.
+                ipAddress = PromptRequiredInput("Enter IP Address (blank to cancel): ", "IP Address");
+                if (ipAddress is null) return;
+                if (IpAddressValidator.IsValid(ipAddress)) break;
+
+                Console.WriteLine("Invalid IP address. Use IPv4 such as 192.168.1.10, or IPv6. Please try again.");
             }
 
             try
@@ -216,8 +222,24 @@ namespace NexaIoT.Presentation
 
         private void SortDevicesByName()
         {
-            List<MonitoredDevice> sortedDevices = _deviceRegistry.GetDevicesSortedByName();
-            DisplayDeviceTable(sortedDevices, "Devices Sorted by Name", "No devices are currently registered.");
+            Console.WriteLine("  1. Built-in sort (LINQ OrderBy)");
+            Console.WriteLine("  2. Manual Bubble Sort");
+            Console.Write("Choose a sorting method (1-2): ");
+
+            switch (Console.ReadLine()?.Trim())
+            {
+                case "1":
+                    DisplayDeviceTable(_deviceRegistry.GetDevicesSortedByName(),
+                        "Devices Sorted by Name (built-in sort)", "No devices are currently registered.");
+                    break;
+                case "2":
+                    DisplayDeviceTable(_deviceRegistry.GetDevicesBubbleSortedByName(),
+                        "Devices Sorted by Name (Bubble Sort)", "No devices are currently registered.");
+                    break;
+                default:
+                    Console.WriteLine("Invalid selection. Please choose 1 or 2.");
+                    break;
+            }
         }
 
         private void ViewSummaryReport()
@@ -235,6 +257,37 @@ namespace NexaIoT.Presentation
             Console.WriteLine($"  Online        : {report.OnlineCount}");
             Console.WriteLine($"  Offline       : {report.OfflineCount}");
             Console.WriteLine($"  Maintenance   : {report.MaintenanceCount}");
+
+            OfferReportExport(report);
+        }
+
+        private void OfferReportExport(DeviceSummaryReport report)
+        {
+            if (_deviceRegistry.SaveBlockedReason is not null)
+            {
+                // The counts may be incomplete, so do not produce an official report.
+                Console.WriteLine($"Export unavailable. {_deviceRegistry.SaveBlockedReason}");
+                return;
+            }
+
+            if (_reportExporter is null) return;
+
+            Console.Write("Export this report to a text file? (y/n): ");
+            if (!string.Equals(Console.ReadLine()?.Trim(), "y", StringComparison.OrdinalIgnoreCase)) return;
+
+            try
+            {
+                string path = _reportExporter.Export(report, _deviceRegistry.GetRegisteredDevices(), DateTime.Now);
+                Console.WriteLine($"Report saved to: {path}");
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"Could not export the report: {ex.Message}");
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                Console.WriteLine($"Permission denied when exporting the report: {ex.Message}");
+            }
         }
 
         private void ViewActivityLog()

@@ -37,15 +37,26 @@ namespace NexaIoT.Infrastructure
         /// </summary>
         public async Task<List<MonitoredDevice>> LoadDevicesAsync()
         {
-            if (!File.Exists(_filePath))
+            // Only a genuinely missing file counts as "no data". Access and locking errors
+            // are passed to the caller (File.Exists would report them as a missing file).
+            string json;
+            try
+            {
+                json = await File.ReadAllTextAsync(_filePath);
+            }
+            catch (FileNotFoundException)
+            {
+                return new List<MonitoredDevice>();
+            }
+            catch (DirectoryNotFoundException)
             {
                 return new List<MonitoredDevice>();
             }
 
-            string json = await File.ReadAllTextAsync(_filePath);
+            // The app always writes at least "[]", so an existing blank file is damaged data.
             if (string.IsNullOrWhiteSpace(json))
             {
-                return new List<MonitoredDevice>();
+                throw new InvalidDataException($"The JSON file '{_filePath}' is empty.");
             }
 
             try
@@ -59,11 +70,6 @@ namespace NexaIoT.Infrastructure
                 List<MonitoredDevice> devices = new();
                 foreach (JsonElement element in document.RootElement.EnumerateArray())
                 {
-                    if (element.ValueKind == JsonValueKind.Null)
-                    {
-                        continue;
-                    }
-
                     if (element.ValueKind != JsonValueKind.Object)
                     {
                         throw new InvalidDataException($"The JSON file '{_filePath}' contains an invalid device entry.");
