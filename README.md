@@ -6,7 +6,7 @@
 
 ## Purpose
 
-The purpose of this application is to demonstrate clean object-oriented design and separation of concerns in C# while simulating an IoT device monitoring registry. It models individual IoT devices, tracks their connection states, and provides an in-memory registry for storing, listing, and sorting registered devices.
+The purpose of this application is to demonstrate clean object-oriented design and separation of concerns in C# while simulating an IoT device monitoring registry. It models individual IoT devices, tracks their connection states, and provides a registry for storing, listing, searching, and sorting registered devices, saved to a JSON file.
 
 ---
 
@@ -25,6 +25,7 @@ The purpose of this application is to demonstrate clean object-oriented design a
 ```text
 IoTDeviceMonitor/
 ├── IoTDeviceManager.slnx                  # Visual Studio solution file
+├── IoTDeviceManager.sln                   # Same solution in classic .sln format
 ├── README.md                              # Project documentation
 ├── .gitignore                             # Git ignore rules
 ├── .gitattributes                         # Git line-ending & attribute settings
@@ -35,6 +36,7 @@ IoTDeviceMonitor/
 │   │   ├── IActivityLogger.cs             # Contract for activity logging
 │   │   ├── IDeviceRegistry.cs             # Contract for device registry operations
 │   │   ├── IDeviceReportService.cs        # Contract for device summary reports
+│   │   ├── IReportExporter.cs             # Contract for exporting the health report
 │   │   └── IDeviceStorage.cs              # Contract for device persistence
 │   ├── Models/
 │   │   ├── ConnectionState.cs             # Enum for device operational states
@@ -43,17 +45,23 @@ IoTDeviceMonitor/
 │   │   └── NetworkDevice.cs               # Concrete network device subclass (Protocol, IsMarkedOnline)
 │   ├── Services/
 │   │   ├── DeviceRegistry.cs              # Device registry with persistence & logging support
-│   │   └── DeviceReportService.cs         # Calculates device summary reports
+│   │   ├── DeviceReportService.cs         # Calculates device summary reports
+│   │   └── IpAddressValidator.cs          # Checks for a complete IPv4 or IPv6 address
 │   ├── Infrastructure/
 │   │   ├── JsonDeviceStorage.cs           # System.Text.Json file persistence
-│   │   └── TxtActivityLogger.cs           # Plain-text activity log writer/reader
+│   │   ├── TxtActivityLogger.cs           # Plain-text activity log writer/reader
+│   │   └── TxtReportExporter.cs           # Writes the health report to a text file
 │   └── Presentation/
 │       └── ConsoleMenu.cs                 # Interactive 8-option console user interface
 └── NexaIoT.Tests/
     ├── NexaIoT.Tests.csproj               # xUnit test project targeting .NET 10
     ├── DeviceRegistryTests.cs             # Unit tests for registration, lookup, status & sorting
     ├── DeviceReportServiceTests.cs        # Unit tests for summary report calculations
-    └── JsonDeviceStorageTests.cs          # Unit tests for JSON persistence & error protection
+    ├── JsonDeviceStorageTests.cs          # Unit tests for JSON persistence & error protection
+    ├── StorageSafetyTests.cs              # Unit tests for failed and partial loads
+    ├── IpAddressValidatorTests.cs         # Unit tests for IP address validation
+    ├── ReportExportTests.cs               # Unit tests for report export
+    └── SortingTests.cs                    # Unit tests for both sorting methods
 ```
 
 ### Main Types & Responsibilities
@@ -91,7 +99,9 @@ The following core features are currently implemented and working:
 - **Device Lookup (`FindDeviceById`):** Searches registered devices by ID (case-insensitive) and returns `null` if the ID is empty or not found.
 - **Device Status (`ConnectionState` & `ChangeDeviceStatus`):** Supports `Online`, `Offline`, and `Maintenance` states and updating a device's status by ID.
 - **Device Listing (`GetRegisteredDevices`):** Retrieves a copy of all currently registered devices for display.
-- **Sorting Devices by Name (`GetDevicesSortedByName`):** Returns the registered devices ordered alphabetically by device name (case-insensitive).
+- **Sorting Devices by Name:** Two case-insensitive methods can be compared from the menu: the built-in LINQ `OrderBy` (`GetDevicesSortedByName`, O(n log n)) and a manual Bubble Sort (`GetDevicesBubbleSortedByName`, O(n²), written out to show how sorting works).
+- **Health Report Export (`TxtReportExporter`):** From the summary report, saves the counts, a timestamp, and each device's `GetSummaryLine()` to `%LocalAppData%\NexaIoT\reports\`.
+- **IP Address Validation:** Requires four numbers for IPv4 (or a valid IPv6 address) and lets the user try again.
 - **Interactive Console Menu (`ConsoleMenu`):** Provides an 8-option menu loop for viewing, registering, searching, updating status, sorting, viewing summary reports, viewing the activity log, and exiting cleanly.
 - **JSON Data Persistence (`JsonDeviceStorage`):** Automatically saves and loads registered devices using `System.Text.Json` so device data persists across application restarts.
 - **TXT Activity Logging (`TxtActivityLogger`):** Appends timestamped registration and status-change events (without sensitive information such as IP addresses) to a `.txt` log file after successful persistence.
@@ -104,8 +114,8 @@ The following core features are currently implemented and working:
 
 NexaIoT demonstrates all five core OOP principles:
 
-- **Encapsulation:** `DeviceRegistry` keeps its `devices` list and `_isStorageCorrupted` flag `private`, exposing controlled operations (`RegisterDevice`, `ChangeDeviceStatus`) with validation. `DeviceSummaryReport` exposes read-only (`get`-only) properties.
-- **Abstraction:** `MonitoredDevice` is an `abstract` base class defining the common device contract (`abstract string DeviceCategory`), while interfaces (`IDeviceRegistry`, `IDeviceStorage`, `IActivityLogger`, `IDeviceReportService`) hide implementation details.
+- **Encapsulation:** `DeviceRegistry` keeps its `devices` list `private` and exposes `SaveBlockedReason` with a `private set`, enforcing controlled operations (`RegisterDevice`, `ChangeDeviceStatus`) with validation. `DeviceSummaryReport` exposes read-only (`get`-only) properties.
+- **Abstraction:** `MonitoredDevice` is an `abstract` base class defining the common device contract (`abstract string DeviceCategory`), while interfaces (`IDeviceRegistry`, `IDeviceStorage`, `IActivityLogger`, `IDeviceReportService`, `IReportExporter`) hide implementation details.
 - **Inheritance:** `NetworkDevice` inherits `Id`, `Name`, `IpAddress`, `Status`, and constructor initialization from `MonitoredDevice`, and adds `Protocol` and `IsMarkedOnline()`.
 - **Interfaces & Dependency Injection:** `DeviceRegistry`, `DeviceReportService`, `JsonDeviceStorage`, `TxtActivityLogger`, and `ConsoleMenu` communicate through interfaces injected via constructors in `Program.cs`.
 - **Runtime Polymorphism:** `DeviceRegistry`, `DeviceReportService`, `JsonDeviceStorage`, `TxtActivityLogger`, and `ConsoleMenu` work with `MonitoredDevice` references that hold `NetworkDevice` instances at runtime; accessing `device.DeviceCategory` or `device.GetSummaryLine()` dispatches to `NetworkDevice`'s overridden implementations.
@@ -118,6 +128,7 @@ Application data is stored in the user's local application data folder so it per
 
 - **Device Data (JSON):** `%LocalAppData%\NexaIoT\devices.json`
 - **Activity Log (TXT):** `%LocalAppData%\NexaIoT\activity.txt`
+- **Exported Health Reports (TXT):** `%LocalAppData%\NexaIoT\reports\health-report-*.txt`
 
 *(For example: `C:\Users\<username>\AppData\Local\NexaIoT\` on Windows.)*
 
@@ -126,8 +137,9 @@ Application data is stored in the user's local application data folder so it per
 - **Startup Loading:** When the application starts, `Program.cs` calls `await registry.LoadAsync()`, which parses `devices.json` via `JsonDeviceStorage.LoadDevicesAsync()` using `JsonDocument`.
   - Polymorphic records containing a `"$type": "network"` discriminator are restored as `NetworkDevice` instances with their saved `Protocol` and `Status`.
   - Legacy JSON records created before inheritance (without a `"$type"` discriminator) are safely loaded as `NetworkDevice` instances (defaulting `Protocol` to `"TCP/IP"`) so existing user data is never lost.
-  - If the file or folder does not exist yet (first-time launch) or the file is empty, it starts cleanly with an empty device list.
-  - If the file contains invalid/corrupted JSON, `JsonDeviceStorage` throws `InvalidDataException`, `Program.cs` displays a warning, and the corrupted file is **not overwritten** so data is not lost.
+  - If the file or folder does not exist yet (first-time launch), it starts cleanly with an empty device list. An existing empty file, or a `null` entry in the list, is treated as corrupted.
+  - If the file is corrupted, locked, or access is denied, `Program.cs` displays a warning and saving is **disabled**, so the file is not overwritten.
+  - If any record is invalid or a duplicate, the valid records are shown but saving is disabled until the file is fixed.
 - **Automatic Saving:** Whenever a device is registered (`RegisterDevice`) or its status is updated (`ChangeDeviceStatus`), `DeviceRegistry` saves the updated list via `JsonDeviceStorage.SaveDevicesAsync()`.
   - `SaveDevicesAsync` creates the `NexaIoT` directory if needed, writes formatted JSON (including `"$type": "network"` and enum names such as `"Online"` / `"Offline"` / `"Maintenance"`) to a temporary `.tmp` file, and replaces `devices.json` atomically.
 
@@ -164,7 +176,11 @@ The `NexaIoT.Tests` project provides automated unit tests to verify the core bus
 
 - **`DeviceRegistryTests.cs`:** Tests valid device registration (default `Offline` status), case-insensitive duplicate ID rejection, existing and missing/blank ID lookups, status updates, invalid status / unknown ID exceptions, alphabetical sorting, and `MonitoredDevice` / `NetworkDevice` inheritance and runtime polymorphism.
 - **`DeviceReportServiceTests.cs`:** Tests summary count calculations across `Online`, `Offline`, and `Maintenance` devices, as well as zero counts on an empty registry.
-- **`JsonDeviceStorageTests.cs`:** Tests saving and reloading derived `NetworkDevice` instances (preserving runtime type, `Protocol`, and enum values), legacy JSON compatibility without `$type`, missing/empty file handling, corrupted JSON protection (`InvalidDataException` without overwriting), and skipping invalid or duplicate records during `LoadAsync()`.
+- **`JsonDeviceStorageTests.cs`:** Tests saving and reloading derived `NetworkDevice` instances (preserving runtime type, `Protocol`, and enum values), legacy JSON compatibility without `$type`, missing file handling, corrupted JSON protection (`InvalidDataException` without overwriting), and skipping invalid or duplicate records during `LoadAsync()`.
+- **`StorageSafetyTests.cs`:** Tests that locked, unreadable, or partly invalid data files are never overwritten.
+- **`IpAddressValidatorTests.cs`:** Tests complete, incomplete, and malformed IP addresses.
+- **`ReportExportTests.cs`:** Tests report contents and export failure.
+- **`SortingTests.cs`:** Tests both sorting methods on empty and multiple-device registries.
 
 ### Running the Tests
 
@@ -174,4 +190,4 @@ From the repository root, run:
 dotnet test IoTDeviceManager.slnx
 ```
 
-**Latest Verified Test Result:** `15 passed, 0 failed, 0 skipped` (Total: 15).
+**Latest Verified Test Result:** `49 passed, 0 failed, 0 skipped` (Total: 49 across 7 test files). You can also run the tests in Visual Studio Test Explorer.
