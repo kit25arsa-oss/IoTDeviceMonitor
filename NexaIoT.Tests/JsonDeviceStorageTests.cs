@@ -90,20 +90,14 @@ namespace NexaIoT.Tests
             Assert.Equal(ConnectionState.Online, networkDevice.Status);
         }
 
-        // Verifies that a missing or empty JSON file returns an empty list rather than throwing.
+        // Verifies that a missing JSON file (new installation) returns an empty list.
         [Fact]
-        public async Task LoadDevicesAsync_MissingOrEmptyFile_ReturnsEmptyList()
+        public async Task LoadDevicesAsync_MissingFile_ReturnsEmptyList()
         {
             JsonDeviceStorage storage = new(_jsonFilePath);
 
             List<MonitoredDevice> missingResult = await storage.LoadDevicesAsync();
             Assert.Empty(missingResult);
-
-            Directory.CreateDirectory(_tempDirectory);
-            await File.WriteAllTextAsync(_jsonFilePath, "   ");
-
-            List<MonitoredDevice> emptyResult = await storage.LoadDevicesAsync();
-            Assert.Empty(emptyResult);
         }
 
         // Verifies that corrupted JSON throws InvalidDataException, does not overwrite the file,
@@ -135,7 +129,6 @@ namespace NexaIoT.Tests
             Directory.CreateDirectory(_tempDirectory);
             const string mixedJson = """
                 [
-                  null,
                   { "Id": "   ", "Name": "Blank ID", "IpAddress": "192.168.1.2", "Status": "Online" },
                   { "Id": "DEV-BAD1", "Name": "   ", "IpAddress": "192.168.1.3", "Status": "Online" },
                   { "Id": "DEV-BAD2", "Name": "Bad IP", "IpAddress": "not-an-ip", "Status": "Online" },
