@@ -14,11 +14,15 @@ namespace NexaIoT.Services
         /// </summary>
         public static bool IsValid(string? value)
         {
-            if (string.IsNullOrWhiteSpace(value) || !IPAddress.TryParse(value, out IPAddress? address))
+            if (string.IsNullOrWhiteSpace(value)
+                || value.Any(char.IsWhiteSpace)
+                || !IPAddress.TryParse(value, out IPAddress? address))
+            {
                 return false;
+            }
 
             if (address.AddressFamily == AddressFamily.InterNetworkV6)
-                return !value.StartsWith('[');
+                return !value.StartsWith('[') && !value.Contains('%');
 
             string[] parts = value.Split('.');
             return parts.Length == 4 && parts.All(part =>

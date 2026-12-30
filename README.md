@@ -2,9 +2,9 @@
 
 [![.NET CI](https://github.com/kit25arsa-oss/IoTDeviceMonitor/actions/workflows/dotnet-ci.yml/badge.svg)](https://github.com/kit25arsa-oss/IoTDeviceMonitor/actions/workflows/dotnet-ci.yml)
 ![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)
-![Tests](https://img.shields.io/badge/xUnit-49%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/xUnit-57%20passed-brightgreen)
 
-**NexaIoT** is a C# (.NET 10) console application built for the **CET2007** assignment. It models, registers, validates, persists, logs, sorts, and reports on IoT devices using a layered, interface-driven architecture and is backed by **49 automated xUnit tests**.
+**NexaIoT** is a C# (.NET 10) console application built for the **CET2007** assignment. It models, registers, validates, persists, logs, sorts, and reports on IoT devices using a layered, interface-driven architecture and is backed by **57 automated xUnit tests**.
 
 ---
 
@@ -50,7 +50,7 @@ For detailed design notes, OOP concepts, and storage safety rules, see **[Archit
 ```text
 IoTDeviceMonitor/
 ├── .github/workflows/
-│   └── dotnet-ci.yml                      # CI workflow: builds solution & runs 49 xUnit tests
+│   └── dotnet-ci.yml                      # CI workflow: builds solution & runs 57 xUnit tests
 ├── docs/
 │   ├── ARCHITECTURE.md                    # Architecture, OOP, validation & storage safety docs
 │   ├── images/                            # Curated application & test screenshots
@@ -64,7 +64,8 @@ IoTDeviceMonitor/
 │   ├── Infrastructure/                    # JsonDeviceStorage, TxtActivityLogger, TxtReportExporter
 │   └── Presentation/                      # ConsoleMenu
 ├── NexaIoT.Tests/
-│   ├── NexaIoT.Tests.csproj               # xUnit test project (49 tests across 7 test files)
+│   ├── NexaIoT.Tests.csproj               # xUnit test project (57 tests across 8 test files)
+│   ├── ActivityLoggerTests.cs
 │   ├── DeviceRegistryTests.cs
 │   ├── DeviceReportServiceTests.cs
 │   ├── IpAddressValidatorTests.cs
@@ -84,7 +85,7 @@ IoTDeviceMonitor/
 ### Visual Studio 2026
 1. Open `IoTDeviceManager.slnx` (or `IoTDeviceManager.sln`).
 2. Set **NexaIoT** as the startup project and press **Ctrl+F5** to run.
-3. Open **Test Explorer** to run all 49 xUnit tests.
+3. Open **Test Explorer** to run all 57 xUnit tests.
 
 ### .NET CLI
 ```powershell
@@ -93,7 +94,7 @@ dotnet run --project IoTDeviceManager/NexaIoT.csproj
 dotnet test IoTDeviceManager.slnx
 ```
 
-**Latest Verified Test Result:** `49 passed, 0 failed, 0 skipped` (Total: 49).
+**Latest Verified Test Result:** `57 passed, 0 failed, 0 skipped` (Total: 57).
 
 ---
 

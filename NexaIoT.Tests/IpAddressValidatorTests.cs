@@ -26,6 +26,9 @@ namespace NexaIoT.Tests
         [InlineData("0x1.2.3.4")]
         [InlineData("abc")]
         [InlineData("[::1]:80")]
+        [InlineData("fe80::1%hello world")]
+        [InlineData("fe80::1%eth0")]
+        [InlineData(" 192.168.1.10")]
         [InlineData("")]
         public void IsValid_IncompleteOrMalformedAddress_ReturnsFalse(string address)
         {

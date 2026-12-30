@@ -164,5 +164,46 @@ namespace NexaIoT.Tests
                 registry.ChangeDeviceStatus("OK", ConnectionState.Offline));
             Assert.Equal(original, await File.ReadAllTextAsync(FilePath));
         }
+
+        private sealed class ToggleFailSaveStorage : IDeviceStorage
+        {
+            public bool FailOnSave { get; set; } = true;
+
+            public Task<List<MonitoredDevice>> LoadDevicesAsync() =>
+                Task.FromResult(new List<MonitoredDevice>());
+
+            public Task SaveDevicesAsync(IEnumerable<MonitoredDevice> devices) =>
+                FailOnSave
+                    ? Task.FromException(new IOException("Disk full"))
+                    : Task.CompletedTask;
+        }
+
+        [Fact]
+        public void RegisterDevice_SaveFails_RollsBackInMemoryDevice()
+        {
+            DeviceRegistry registry = new(new ToggleFailSaveStorage { FailOnSave = true });
+
+            Assert.Throws<IOException>(() => registry.RegisterDevice(NewDevice()));
+
+            Assert.Empty(registry.GetRegisteredDevices());
+            Assert.Null(registry.FindDeviceById("NEW"));
+        }
+
+        [Fact]
+        public void ChangeDeviceStatus_SaveFails_RollsBackPreviousStatus()
+        {
+            ToggleFailSaveStorage storage = new() { FailOnSave = false };
+            DeviceRegistry registry = new(storage);
+            registry.RegisterDevice(NewDevice());
+
+            storage.FailOnSave = true;
+
+            Assert.Throws<IOException>(() =>
+                registry.ChangeDeviceStatus("NEW", ConnectionState.Online));
+
+            MonitoredDevice? device = registry.FindDeviceById("NEW");
+            Assert.NotNull(device);
+            Assert.Equal(ConnectionState.Offline, device.Status);
+        }
     }
 }
