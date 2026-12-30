@@ -1,0 +1,51 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'fontFamily': 'Segoe UI, Arial, sans-serif', 'fontSize': '14px', 'actorBkg': '#F4F7FB', 'actorBorder': '#2B5B84', 'actorTextColor': '#1A1A1A', 'signalColor': '#334155', 'labelBoxBkgColor': '#EEF2FF', 'labelBoxBorderColor': '#2B5B84', 'noteBkgColor': '#FFFBEB', 'noteBorderColor': '#D97706' }}}%%
+sequenceDiagram
+    autonumber
+    actor User
+    participant Menu as menu : ConsoleMenu
+    participant Validator as IpAddressValidator
+    participant Registry as registry : DeviceRegistry<br/>(IDeviceRegistry)
+    participant Storage as storage : JsonDeviceStorage<br/>(IDeviceStorage)
+    participant Logger as logger : TxtActivityLogger<br/>(IActivityLogger)
+
+    User->>+Menu: Select option "2" (Register a new device)
+    Menu->>User: Prompt ID, Name, IP (PromptRequiredInput)
+    User-->>Menu: Enter id, name, ipAddress
+
+    Menu->>Validator: IsValid(ipAddress)
+    Validator-->>Menu: bool (true if complete IPv4/IPv6)
+
+    alt Empty/whitespace input or IpAddressValidator.IsValid returns false
+        Menu-->>User: Display validation error and return to menu
+    else Valid user input
+        create participant Device as device : NetworkDevice
+        Menu->>Device: new NetworkDevice(id, name, ipAddress)<br/>[Protocol="TCP/IP", Status=Offline]
+        Menu->>+Registry: RegisterDevice(device)
+        Registry->>Registry: EnsureStorageIsWritable() [check SaveBlockedReason]<br/>Check empty ID, IpAddressValidator.IsValid, & duplicate ID
+
+        alt SaveBlockedReason != null or duplicate/invalid ID
+            Registry-->>Menu: Throw InvalidOperationException / ArgumentException
+            Menu-->>User: Display "Registration failed: ..." / "Invalid input: ..."
+        else Valid and unique ID
+            Registry->>Registry: devices.Add(device)
+            Registry->>+Storage: SaveChanges() -> SaveDevicesAsync(devices).GetAwaiter().GetResult()
+            Storage->>Storage: CreateDirectory, write .tmp, File.Move(overwrite: true)
+
+            alt Save fails (IOException or UnauthorizedAccessException)
+                Storage-->>Registry: Throw IOException / UnauthorizedAccessException
+                Registry->>Registry: devices.Remove(device) [Rollback]
+                Registry-->>Menu: Rethrow exception
+                Menu-->>User: Display save/permission error
+            else JSON save succeeds
+                Storage-->>-Registry: Return completed Task
+                Registry->>+Logger: LogDeviceRegistered(device)
+                Logger->>Logger: AppendEntry(timestamp, ID, Name, Status) to activity.txt
+                opt File I/O error (IOException / UnauthorizedAccessException)
+                    Logger->>Logger: Write warning to Console.Error (no exception thrown, no rollback)
+                end
+                Logger-->>-Registry: Return
+                Registry-->>-Menu: Return
+                Menu-->>-User: Display "Device '<Name>' (<Id>) registered successfully."
+            end
+        end
+    end

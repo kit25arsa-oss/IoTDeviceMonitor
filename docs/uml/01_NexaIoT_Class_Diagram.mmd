@@ -1,0 +1,188 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'fontFamily': 'Segoe UI, Arial, sans-serif', 'fontSize': '14px', 'primaryColor': '#F4F7FB', 'primaryBorderColor': '#2B5B84', 'primaryTextColor': '#1A1A1A', 'lineColor': '#334155', 'secondaryColor': '#EEF2FF', 'tertiaryColor': '#F8FAFC' }}}%%
+classDiagram
+    direction TB
+
+    namespace Presentation {
+        class ConsoleMenu {
+            -_deviceRegistry : IDeviceRegistry
+            -_reportService : IDeviceReportService?
+            -_activityLogger : IActivityLogger?
+            -_reportExporter : IReportExporter?
+            +ConsoleMenu(deviceRegistry: IDeviceRegistry, reportService: IDeviceReportService? = null, activityLogger: IActivityLogger? = null, reportExporter: IReportExporter? = null)
+            +Run() void
+            -DisplayMenu()$ void
+            -ViewAllDevices() void
+            -RegisterNewDevice() void
+            -SearchDeviceById() void
+            -UpdateDeviceStatus() void
+            -SortDevicesByName() void
+            -ViewSummaryReport() void
+            -ViewActivityLog() void
+            -PromptRequiredInput(prompt: string, fieldName: string)$ string?
+            -DisplayDeviceTable(devices: List~MonitoredDevice~, heading: string, emptyMessage: string)$ void
+        }
+    }
+
+    namespace Interfaces {
+        class IDeviceRegistry {
+            <<interface>>
+            +SaveBlockedReason : string?
+            +RegisterDevice(device: MonitoredDevice) void
+            +GetRegisteredDevices() List~MonitoredDevice~
+            +FindDeviceById(deviceId: string) MonitoredDevice?
+            +ChangeDeviceStatus(deviceId: string, newStatus: ConnectionState) void
+            +GetDevicesSortedByName() List~MonitoredDevice~
+            +GetDevicesBubbleSortedByName() List~MonitoredDevice~
+        }
+
+        class IDeviceStorage {
+            <<interface>>
+            +LoadDevicesAsync() Task~List~MonitoredDevice~~
+            +SaveDevicesAsync(devices: IEnumerable~MonitoredDevice~) Task
+        }
+
+        class IActivityLogger {
+            <<interface>>
+            +LogDeviceRegistered(device: MonitoredDevice) void
+            +LogStatusChanged(device: MonitoredDevice, previousStatus: ConnectionState, newStatus: ConnectionState) void
+            +ReadLogs() List~string~
+        }
+
+        class IDeviceReportService {
+            <<interface>>
+            +GenerateSummaryReport() DeviceSummaryReport
+        }
+
+        class IReportExporter {
+            <<interface>>
+            +Export(report: DeviceSummaryReport, devices: IEnumerable~MonitoredDevice~, generatedAt: DateTime) string
+        }
+    }
+
+    namespace Services {
+        class DeviceRegistry {
+            -devices : List~MonitoredDevice~
+            -_deviceStorage : IDeviceStorage?
+            -_activityLogger : IActivityLogger?
+            +SaveBlockedReason : string?
+            +DeviceRegistry(deviceStorage: IDeviceStorage? = null, activityLogger: IActivityLogger? = null)
+            +LoadAsync() Task
+            +RegisterDevice(device: MonitoredDevice) void
+            +GetRegisteredDevices() List~MonitoredDevice~
+            +FindDeviceById(deviceId: string) MonitoredDevice?
+            +ChangeDeviceStatus(deviceId: string, newStatus: ConnectionState) void
+            +GetDevicesSortedByName() List~MonitoredDevice~
+            +GetDevicesBubbleSortedByName() List~MonitoredDevice~
+            -IsValidLoadedDevice(device: MonitoredDevice?)$ bool
+            -EnsureStorageIsWritable() void
+            -SaveChanges() void
+        }
+
+        class DeviceReportService {
+            -_deviceRegistry : IDeviceRegistry
+            +DeviceReportService(deviceRegistry: IDeviceRegistry)
+            +GenerateSummaryReport() DeviceSummaryReport
+        }
+
+        class IpAddressValidator {
+            <<static>>
+            +IsValid(value: string?)$ bool
+        }
+    }
+
+    namespace Models {
+        class MonitoredDevice {
+            <<abstract>>
+            +Id : string
+            +Name : string
+            +IpAddress : string
+            +Status : ConnectionState
+            +DeviceCategory : string*
+            #MonitoredDevice(id: string, name: string, ipAddress: string)
+            +GetSummaryLine() string
+        }
+
+        class NetworkDevice {
+            +Protocol : string
+            +DeviceCategory : string
+            +NetworkDevice(id: string, name: string, ipAddress: string, protocol: string = "TCP/IP")
+            +IsMarkedOnline() bool
+            +GetSummaryLine() string
+        }
+
+        class DeviceSummaryReport {
+            +TotalDevices : int
+            +OnlineCount : int
+            +OfflineCount : int
+            +MaintenanceCount : int
+            +DeviceSummaryReport(totalDevices: int, onlineCount: int, offlineCount: int, maintenanceCount: int)
+        }
+
+        class ConnectionState {
+            <<enumeration>>
+            Online
+            Offline
+            Maintenance
+        }
+    }
+
+    namespace Infrastructure {
+        class JsonDeviceStorage {
+            -_filePath : string
+            -_jsonOptions : JsonSerializerOptions
+            +FilePath : string
+            +JsonDeviceStorage(filePath: string)
+            +LoadDevicesAsync() Task~List~MonitoredDevice~~
+            +SaveDevicesAsync(devices: IEnumerable~MonitoredDevice~) Task
+        }
+
+        class TxtActivityLogger {
+            -_filePath : string
+            +FilePath : string
+            +TxtActivityLogger(filePath: string)
+            +LogDeviceRegistered(device: MonitoredDevice) void
+            +LogStatusChanged(device: MonitoredDevice, previousStatus: ConnectionState, newStatus: ConnectionState) void
+            +ReadLogs() List~string~
+            -AppendEntry(entry: string) void
+        }
+
+        class TxtReportExporter {
+            -_folderPath : string
+            +TxtReportExporter(folderPath: string)
+            +Export(report: DeviceSummaryReport, devices: IEnumerable~MonitoredDevice~, generatedAt: DateTime) string
+        }
+    }
+
+    %% Inheritance
+    MonitoredDevice <|-- NetworkDevice : inherits
+
+    %% Interface Realizations
+    IDeviceRegistry <|.. DeviceRegistry : implements
+    IDeviceReportService <|.. DeviceReportService : implements
+    IDeviceStorage <|.. JsonDeviceStorage : implements
+    IActivityLogger <|.. TxtActivityLogger : implements
+    IReportExporter <|.. TxtReportExporter : implements
+
+    %% Associations & Constructor Dependency Injection
+    ConsoleMenu "1" --> "1" IDeviceRegistry : uses
+    ConsoleMenu "1" --> "0..1" IDeviceReportService : uses
+    ConsoleMenu "1" --> "0..1" IActivityLogger : uses
+    ConsoleMenu "1" --> "0..1" IReportExporter : exports via
+    DeviceRegistry "1" --> "0..1" IDeviceStorage : persists via
+    DeviceRegistry "1" --> "0..1" IActivityLogger : logs via
+    DeviceReportService "1" --> "1" IDeviceRegistry : queries
+    DeviceRegistry "1" --> "0..*" MonitoredDevice : manages
+
+    %% Dependencies
+    ConsoleMenu ..> NetworkDevice : instantiates
+    ConsoleMenu ..> IpAddressValidator : validates IP
+    DeviceRegistry ..> IpAddressValidator : validates IP
+    DeviceReportService ..> DeviceSummaryReport : creates
+    ConsoleMenu ..> DeviceSummaryReport : displays
+    JsonDeviceStorage ..> MonitoredDevice : serializes
+    JsonDeviceStorage ..> NetworkDevice : legacy fallback
+    TxtActivityLogger ..> MonitoredDevice : logs
+    TxtReportExporter ..> DeviceSummaryReport : formats
+    TxtReportExporter ..> MonitoredDevice : summarizes
+
+    note for ConsoleMenu "Composition Root: Program.cs (top-level statements)\nwires JsonDeviceStorage, TxtActivityLogger, TxtReportExporter,\nDeviceRegistry, DeviceReportService, and ConsoleMenu via DI."
