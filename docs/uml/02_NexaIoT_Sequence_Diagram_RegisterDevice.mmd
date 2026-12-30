@@ -1,4 +1,4 @@
-%%{init: {'theme': 'base', 'themeVariables': { 'fontFamily': 'Segoe UI, Arial, sans-serif', 'fontSize': '14px', 'actorBkg': '#F4F7FB', 'actorBorder': '#2B5B84', 'actorTextColor': '#1A1A1A', 'signalColor': '#334155', 'labelBoxBkgColor': '#EEF2FF', 'labelBoxBorderColor': '#2B5B84', 'noteBkgColor': '#FFFBEB', 'noteBorderColor': '#D97706' }}}%%
+%%{init: {'theme': 'base', 'themeVariables': { 'background': '#FFFFFF', 'fontFamily': 'Segoe UI, Arial, sans-serif', 'fontSize': '16px', 'actorFontSize': '16px', 'messageFontSize': '15px', 'actorBkg': '#EEF2FF', 'actorBorder': '#1E40AF', 'actorTextColor': '#0F172A', 'signalColor': '#0F172A', 'signalTextColor': '#0F172A', 'labelBoxBkgColor': '#F1F5F9', 'labelBoxBorderColor': '#1E40AF', 'labelTextColor': '#0F172A', 'loopTextColor': '#0F172A', 'noteBkgColor': '#FEF3C7', 'noteBorderColor': '#D97706', 'noteTextColor': '#0F172A' }}}%%
 sequenceDiagram
     autonumber
     actor User
@@ -8,44 +8,44 @@ sequenceDiagram
     participant Storage as storage : JsonDeviceStorage<br/>(IDeviceStorage)
     participant Logger as logger : TxtActivityLogger<br/>(IActivityLogger)
 
-    User->>+Menu: Select option "2" (Register a new device)
-    Menu->>User: Prompt ID, Name, IP (PromptRequiredInput)
+    User->>+Menu: Select option "2" (Register device)
+    Menu->>User: Prompt ID, Name, IP
     User-->>Menu: Enter id, name, ipAddress
 
     Menu->>Validator: IsValid(ipAddress)
-    Validator-->>Menu: bool (true if complete IPv4/IPv6)
+    Validator-->>Menu: bool
 
-    alt Empty/whitespace input or IpAddressValidator.IsValid returns false
-        Menu-->>User: Display validation error and return to menu
+    alt Empty input or invalid IP
+        Menu-->>User: Display validation error
     else Valid user input
         create participant Device as device : NetworkDevice
-        Menu->>Device: new NetworkDevice(id, name, ipAddress)<br/>[Protocol="TCP/IP", Status=Offline]
+        Menu->>Device: new NetworkDevice(id, name, ipAddress)
         Menu->>+Registry: RegisterDevice(device)
-        Registry->>Registry: EnsureStorageIsWritable() [check SaveBlockedReason]<br/>Check empty ID, IpAddressValidator.IsValid, & duplicate ID
+        Registry->>Registry: EnsureStorageIsWritable()<br/>Check SaveBlockedReason & duplicate ID
 
-        alt SaveBlockedReason != null or duplicate/invalid ID
-            Registry-->>Menu: Throw InvalidOperationException / ArgumentException
-            Menu-->>User: Display "Registration failed: ..." / "Invalid input: ..."
+        alt SaveBlockedReason != null or duplicate ID
+            Registry-->>Menu: Throw InvalidOperationException
+            Menu-->>User: Display registration error
         else Valid and unique ID
             Registry->>Registry: devices.Add(device)
-            Registry->>+Storage: SaveChanges() -> SaveDevicesAsync(devices).GetAwaiter().GetResult()
-            Storage->>Storage: CreateDirectory, write .tmp, File.Move(overwrite: true)
+            Registry->>+Storage: SaveChanges() -> SaveDevicesAsync(devices)
+            Storage->>Storage: Write .tmp & File.Move(overwrite: true)
 
-            alt Save fails (IOException or UnauthorizedAccessException)
-                Storage-->>Registry: Throw IOException / UnauthorizedAccessException
+            alt IOException or UnauthorizedAccessException
+                Storage-->>Registry: Throw exception
                 Registry->>Registry: devices.Remove(device) [Rollback]
                 Registry-->>Menu: Rethrow exception
                 Menu-->>User: Display save/permission error
             else JSON save succeeds
                 Storage-->>-Registry: Return completed Task
                 Registry->>+Logger: LogDeviceRegistered(device)
-                Logger->>Logger: AppendEntry(timestamp, ID, Name, Status) to activity.txt
-                opt File I/O error (IOException / UnauthorizedAccessException)
-                    Logger->>Logger: Write warning to Console.Error (no exception thrown, no rollback)
+                Logger->>Logger: Append timestamped entry to activity.txt
+                opt File I/O error
+                    Logger->>Logger: Warn on Console.Error (no rollback)
                 end
                 Logger-->>-Registry: Return
                 Registry-->>-Menu: Return
-                Menu-->>-User: Display "Device '<Name>' (<Id>) registered successfully."
+                Menu-->>-User: Display registration success
             end
         end
     end
