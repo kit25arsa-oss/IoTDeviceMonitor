@@ -28,9 +28,9 @@ For detailed design notes, OOP concepts, and storage safety rules, see **[Archit
 | --- | --- |
 | ![Device Registration](docs/images/01_Device_Registration.png) | ![Bubble Sort](docs/images/04_Bubble_Sort.png) |
 
-| Device Summary Report | Automated Unit Tests (49 Passed) |
+| Device Summary Report | Automated Unit Tests (57 Passed) |
 | --- | --- |
-| ![Device Summary Report](docs/images/09_Device_Summary_Report.png) | ![49 Passing Unit Tests](docs/images/01_Unit_Tests_49_Passed.png) |
+| ![Device Summary Report](docs/images/09_Device_Summary_Report.png) | ![57 Passing Unit Tests](docs/images/01_Unit_Tests_57_Passed.png) |
 
 ---
 
