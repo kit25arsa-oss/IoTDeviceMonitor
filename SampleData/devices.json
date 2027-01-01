@@ -1,0 +1,47 @@
+[
+  {
+    "$type": "network",
+    "Protocol": "TCP/IP",
+    "DeviceCategory": "Network Device",
+    "Id": "DEV001",
+    "Name": "Office Router",
+    "IpAddress": "192.168.1.10",
+    "Status": "Online"
+  },
+  {
+    "$type": "network",
+    "Protocol": "TCP/IP",
+    "DeviceCategory": "Network Device",
+    "Id": "DEV002",
+    "Name": "Zebra Sensor",
+    "IpAddress": "192.168.1.20",
+    "Status": "Online"
+  },
+  {
+    "$type": "network",
+    "Protocol": "TCP/IP",
+    "DeviceCategory": "Network Device",
+    "Id": "DEV003",
+    "Name": "Access Point",
+    "IpAddress": "192.168.1.30",
+    "Status": "Offline"
+  },
+  {
+    "$type": "network",
+    "Protocol": "TCP/IP",
+    "DeviceCategory": "Network Device",
+    "Id": "DEV004",
+    "Name": "Meeting Room Access Point",
+    "IpAddress": "192.168.1.40",
+    "Status": "Offline"
+  },
+  {
+    "$type": "network",
+    "Protocol": "TCP/IP",
+    "DeviceCategory": "Network Device",
+    "Id": "DEV005",
+    "Name": "Smart Switch",
+    "IpAddress": "192.168.1.50",
+    "Status": "Offline"
+  }
+]

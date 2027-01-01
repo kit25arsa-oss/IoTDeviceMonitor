@@ -16,7 +16,7 @@
 - **Safe JSON Persistence (`JsonDeviceStorage`):** Atomic `.tmp` writes with `System.Text.Json`, `"$type": "network"` polymorphic support, legacy JSON backward compatibility, and `SaveBlockedReason` protection against overwriting corrupted or unreadable files.
 - **TXT Activity Logging (`TxtActivityLogger`):** Appends timestamped registration and status-change events (without logging IP addresses) after successful JSON saves.
 - **Health Summary & TXT Report Export (`DeviceReportService`, `TxtReportExporter`):** Computes live counts by status and exports timestamped `.txt` reports.
-- **Sorting Comparison:** Compares built-in LINQ `OrderBy` ($O(n \log n)$) and manual Bubble Sort ($O(n^2)$).
+- **Sorting Comparison:** Compares built-in LINQ `OrderBy` (O(n log n)) and manual Bubble Sort (O(n²)).
 
 For detailed design notes, OOP concepts, and storage safety rules, see **[Architecture & Design](docs/ARCHITECTURE.md)**.
 
@@ -73,6 +73,10 @@ IoTDeviceMonitor/
 │   ├── ReportExportTests.cs
 │   ├── SortingTests.cs
 │   └── StorageSafetyTests.cs
+├── SampleData/
+│   ├── devices.json                         # Demonstration device registry snapshot
+│   ├── activity.txt                         # Demonstration activity log
+│   └── health-report-20270101-162836-648.txt # Demonstration exported health report
 ├── IoTDeviceManager.sln
 ├── IoTDeviceManager.slnx
 └── README.md
@@ -106,4 +110,12 @@ Runtime data is stored in `%LocalAppData%\NexaIoT\` so it persists across runs w
 - **Activity Log (TXT):** `%LocalAppData%\NexaIoT\activity.txt`
 - **Exported Reports (TXT):** `%LocalAppData%\NexaIoT\reports\health-report-*.txt`
 
-*(Unit tests use isolated temporary folders under `Path.GetTempPath()` and never touch `%LocalAppData%\NexaIoT`.)*
+### Sample Data (`SampleData/`)
+
+The `SampleData/` folder contains static demonstration files for assignment review and submission:
+
+- [SampleData/devices.json](SampleData/devices.json)
+- [SampleData/activity.txt](SampleData/activity.txt)
+- [SampleData/health-report-20270101-162836-648.txt](SampleData/health-report-20270101-162836-648.txt)
+
+These files are separate from the application's live runtime data under `%LocalAppData%\NexaIoT\` (and unit tests use isolated temporary folders under `Path.GetTempPath()`).

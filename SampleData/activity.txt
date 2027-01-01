@@ -1,0 +1,7 @@
+[2027-01-01 16:28:36] REGISTERED | ID: DEV001 | Name: Office Router | Status: Offline
+[2027-01-01 16:28:36] REGISTERED | ID: DEV002 | Name: Zebra Sensor | Status: Offline
+[2027-01-01 16:28:36] REGISTERED | ID: DEV003 | Name: Access Point | Status: Offline
+[2027-01-01 16:28:36] REGISTERED | ID: DEV004 | Name: Meeting Room Access Point | Status: Offline
+[2027-01-01 16:28:36] REGISTERED | ID: DEV005 | Name: Smart Switch | Status: Offline
+[2027-01-01 16:28:36] STATUS_CHANGED | ID: DEV001 | Name: Office Router | Offline -> Online
+[2027-01-01 16:28:36] STATUS_CHANGED | ID: DEV002 | Name: Zebra Sensor | Offline -> Online

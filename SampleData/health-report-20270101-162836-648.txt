@@ -1,0 +1,14 @@
+NexaIoT Device Health Report
+Generated: 2027-01-01 16:28:36
+
+Total devices : 5
+Online        : 2
+Offline       : 3
+Maintenance   : 0
+
+Devices
+DEV001     Office Router            192.168.1.10     Online [Network Device - TCP/IP]
+DEV002     Zebra Sensor             192.168.1.20     Online [Network Device - TCP/IP]
+DEV003     Access Point             192.168.1.30     Offline [Network Device - TCP/IP]
+DEV004     Meeting Room Access Point 192.168.1.40     Offline [Network Device - TCP/IP]
+DEV005     Smart Switch             192.168.1.50     Offline [Network Device - TCP/IP]
